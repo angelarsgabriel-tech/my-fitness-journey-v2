@@ -1914,3 +1914,14 @@ document.addEventListener('DOMContentLoaded', () => {
   if (unitInput) unitInput.addEventListener('change', recalculateNutritionForAmount);
   renderFoodFavorites();
 });
+
+/* Compatibilidade com WebViews/PWA: handlers inline precisam estar no escopo global. */
+Object.assign(window, {
+  showTab,
+  clearWaterGoal,
+  generateReport,
+  exportReportTXT,
+  requestNotificationPermission,
+  exportBackup,
+  importBackup
+});
