@@ -1501,7 +1501,7 @@ function importBackup() {
 
 /* ---------- Integração de diário alimentar com ChatGPT ---------- */
 function chatFoodStableKey(food, date) {
-  const clean = value => String(value || '').normalize('NFD').replace(/[\u0300-\\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, '-');
+  const clean = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, '-');
   return [date, clean(food.meal), clean(food.name), clean(food.amount), clean(food.unit)].join('|');
 }
 
@@ -1546,7 +1546,7 @@ async function importChatFoodJSON() {
   const status = document.getElementById('chatFoodSyncStatus');
   try {
     const payload = JSON.parse(input.value);
-    if (!payload || payload.format !== 'chat-food-log-v1' || !/^\d{4}-\\d{2}-\\d{2}$/.test(payload.date) || !Array.isArray(payload.foods)) {
+    if (!payload || payload.format !== 'chat-food-log-v1' || !/^\d{4}-\d{2}-\d{2}$/.test(payload.date) || !Array.isArray(payload.foods)) {
       throw new Error('Formato inválido. Use o modelo de importação exibido no botão ao lado.');
     }
     if (!payload.foods.length) throw new Error('O arquivo não contém alimentos para importar.');
