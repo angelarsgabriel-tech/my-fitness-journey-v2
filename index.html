@@ -163,6 +163,29 @@
         <div id="foodList"></div>
       </div>
 
+      <div class="card card-nude" id="chatFoodSync">
+        <h3>Diário alimentar com o ChatGPT 💬</h3>
+        <p class="date-caption">Exporte o dia para compartilhar comigo ou importe os registros nutricionais que eu organizar. A importação atualiza registros identificados anteriormente e preserva todo o restante do seu histórico.</p>
+        <div class="form-grid" style="margin-top:12px">
+          <div class="form-full">
+            <label for="chatFoodDate">Data dos registros</label>
+            <input id="chatFoodDate" type="date" />
+          </div>
+          <div class="form-full btn-row">
+            <button type="button" class="btn-primary" id="chatFoodExportBtn">Exportar dia para o ChatGPT (.json)</button>
+          </div>
+          <div class="form-full">
+            <label for="chatFoodJson">Colar aqui o JSON preparado pelo ChatGPT</label>
+            <textarea id="chatFoodJson" rows="7" placeholder='{"date":"2026-12-09","foods":[...]}'></textarea>
+          </div>
+          <div class="form-full btn-row">
+            <button type="button" class="btn-primary" id="chatFoodImportBtn">Importar registros no diário</button>
+            <button type="button" class="btn-secondary" id="chatFoodExampleBtn">Ver modelo de importação</button>
+          </div>
+          <p id="chatFoodSyncStatus" class="info-banner form-full" aria-live="polite">A importação não apaga refeições existentes. Registros importados podem ser atualizados sem duplicação quando reenviados com a mesma identificação.</p>
+        </div>
+      </div>
+
       <div class="card">
         <h3>Buscar alimento e calcular nutrientes automaticamente 🔎</h3>
         <p class="date-caption">Pesquise na TACO (alimentos e preparações brasileiras) ou no Open Food Facts (produtos industrializados). Os valores são estimativas por porção e podem ser conferidos e ajustados antes de salvar.</p>
