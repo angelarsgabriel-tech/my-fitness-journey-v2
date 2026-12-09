@@ -1499,6 +1499,116 @@ function importBackup() {
   reader.readAsText(file);
 }
 
+/* ---------- Integração de diário alimentar com ChatGPT ---------- */
+function chatFoodStableKey(food, date) {
+  const clean = value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLowerCase().replace(/\\s+/g, '-');
+  return [date, clean(food.meal), clean(food.name), clean(food.amount), clean(food.unit)].join('|');
+}
+
+function downloadJSONFile(payload, filename) {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportChatFoodDay() {
+  const date = document.getElementById('chatFoodDate').value || todayISO();
+  const foods = state.data.foods.filter(item => item.date === date).map(item => ({
+    meal: item.meal || 'Refeição',
+    name: item.name,
+    amount: item.amount || '',
+    unit: item.unit || '',
+    calories: Number(item.calories) || 0,
+    protein: Number(item.protein) || 0,
+    carbs: Number(item.carbs) || 0,
+    fat: Number(item.fat) || 0
+  }));
+  const payload = {
+    app: 'My Fitness Journey V2',
+    format: 'chat-food-log-v1',
+    date,
+    exportedAt: new Date().toISOString(),
+    foods
+  };
+  downloadJSONFile(payload, 'diario-alimentar-' + date + '.json');
+  const status = document.getElementById('chatFoodSyncStatus');
+  if (status) status.textContent = foods.length
+    ? foods.length + ' alimento(s) exportado(s) de ' + formatDateBR(date) + '. Envie o arquivo nesta conversa para analisarmos o dia.'
+    : 'Não há alimentos registrados em ' + formatDateBR(date) + '. O arquivo foi exportado vazio para essa data.';
+}
+
+async function importChatFoodJSON() {
+  const input = document.getElementById('chatFoodJson');
+  const status = document.getElementById('chatFoodSyncStatus');
+  try {
+    const payload = JSON.parse(input.value);
+    if (!payload || payload.format !== 'chat-food-log-v1' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(payload.date) || !Array.isArray(payload.foods)) {
+      throw new Error('Formato inválido. Use o modelo de importação exibido no botão ao lado.');
+    }
+    if (!payload.foods.length) throw new Error('O arquivo não contém alimentos para importar.');
+    const validMeals = ['Café da manhã', 'Almoço', 'Jantar', 'Lanches', 'Ceia'];
+    const normalized = payload.foods.map((food, index) => {
+      if (!food || typeof food.name !== 'string' || !food.name.trim()) throw new Error('O alimento ' + (index + 1) + ' está sem nome.');
+      const number = key => {
+        const value = Number(food[key] ?? 0);
+        if (!Number.isFinite(value) || value < 0) throw new Error('Valor nutricional inválido em ' + food.name + '.');
+        return value;
+      };
+      const record = {
+        meal: validMeals.includes(food.meal) ? food.meal : (String(food.meal || 'Refeição').trim() || 'Refeição'),
+        name: food.name.trim(),
+        amount: String(food.amount ?? ''),
+        unit: String(food.unit ?? ''),
+        calories: number('calories'),
+        protein: number('protein'),
+        carbs: number('carbs'),
+        fat: number('fat'),
+        date: payload.date
+      };
+      record.chatImportKey = chatFoodStableKey(record, payload.date);
+      record.id = 'chat-' + btoa(unescape(encodeURIComponent(record.chatImportKey))).replace(/=+$/g, '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 90);
+      record.source = 'ChatGPT';
+      return record;
+    });
+    const confirmed = confirm('Importar ' + normalized.length + ' alimento(s) em ' + formatDateBR(payload.date) + '? Registros importados anteriormente com a mesma identificação serão atualizados. Os demais dados serão preservados.');
+    if (!confirmed) return;
+    for (const record of normalized) {
+      const existing = state.data.foods.find(item => item.chatImportKey === record.chatImportKey);
+      if (existing) record.id = existing.id;
+      await idbPut('foods', record);
+    }
+    await refreshAllData();
+    renderAll();
+    document.getElementById('foodFilterDate').value = payload.date;
+    document.getElementById('foodDate').value = payload.date;
+    renderFoodModule();
+    input.value = '';
+    status.textContent = normalized.length + ' alimento(s) importado(s)/atualizado(s) em ' + formatDateBR(payload.date) + '. Seu histórico anterior foi preservado.';
+    showToast('Diário alimentar atualizado com sucesso!', 'success');
+  } catch (error) {
+    status.textContent = 'Não foi possível importar: ' + (error.message || error);
+    showToast('Confira o JSON antes de importar.', 'error');
+  }
+}
+
+function showChatFoodExample() {
+  const example = {
+    app: 'My Fitness Journey V2',
+    format: 'chat-food-log-v1',
+    date: todayISO(),
+    foods: [
+      { meal: 'Almoço', name: 'Carne cozida', amount: '130', unit: 'g', calories: 0, protein: 0, carbs: 0, fat: 0 },
+      { meal: 'Almoço', name: 'Arroz cozido', amount: '100', unit: 'g', calories: 0, protein: 0, carbs: 0, fat: 0 }
+    ]
+  };
+  document.getElementById('chatFoodJson').value = JSON.stringify(example, null, 2);
+  document.getElementById('chatFoodSyncStatus').textContent = 'Modelo carregado. Os zeros são apenas espaços reservados: substitua pelos valores nutricionais calculados antes de importar.';
+}
+
 /* ---------- Renderização Geral & Inicialização ---------- */
 function renderAll() {
   renderDashboard();
@@ -1543,6 +1653,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   const reportPeriodInput = document.getElementById('reportPeriod');
   if (reportPeriodInput) reportPeriodInput.addEventListener('change', generateReport);
   if (calendarDateInput) calendarDateInput.addEventListener('change', renderCalendarAndReminders);
+
+  const chatFoodDate = document.getElementById('chatFoodDate');
+  if (chatFoodDate) chatFoodDate.value = iso;
+  const chatFoodExportBtn = document.getElementById('chatFoodExportBtn');
+  if (chatFoodExportBtn) chatFoodExportBtn.addEventListener('click', exportChatFoodDay);
+  const chatFoodImportBtn = document.getElementById('chatFoodImportBtn');
+  if (chatFoodImportBtn) chatFoodImportBtn.addEventListener('click', importChatFoodJSON);
+  const chatFoodExampleBtn = document.getElementById('chatFoodExampleBtn');
+  if (chatFoodExampleBtn) chatFoodExampleBtn.addEventListener('click', showChatFoodExample);
 
   // Bind formulários
   document.getElementById('catalogFoodForm').addEventListener('submit', saveCatalogFood);
