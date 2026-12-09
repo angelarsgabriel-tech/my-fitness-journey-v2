@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mfj-v2-cache-v19';
+const CACHE_NAME = 'mfj-v2-cache-v20';
 const ASSETS = [
   './',
   './index.html',
